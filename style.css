@@ -125,6 +125,7 @@ figcaption { font-size: 14px; color: var(--on-dirt-muted); margin-top: 12px; }
 .slot img { width: 48px; height: 48px; image-rendering: pixelated; }
 
 /* ---------- prices ---------- */
+.open { color: var(--on-dirt-muted); font-size: 19px; margin: -8px 0 28px; max-width: 62ch; }
 .prices { max-width: 820px; }
 .prices table { width: 100%; border-collapse: collapse; }
 .prices th { text-align: left; font-size: 15px; font-weight: 600; color: var(--ink-soft); padding: 0 0 10px; }
