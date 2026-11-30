@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F430z | Minecraft plugins, server setups and Discord bots</title>
+<meta name="description" content="Custom Minecraft plugins for Paper and Folia, full server setups and Discord bots. Auction houses, economies, practice PvP, quests and lobbies.">
+<meta property="og:title" content="F430z | Minecraft plugins and server setups">
+<meta property="og:description" content="Custom plugins for Paper and Folia, server setups and Discord bots.">
+<meta property="og:image" content="img/dialog.png">
+<link rel="icon" href="img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top wrap">
+  <a class="mark" href="#">F430z</a>
+  <nav>
+    <a href="#work">Work</a>
+    <a href="#commissions">Commissions</a>
+    <a href="#contact">Contact</a>
+  </nav>
+  <p class="status"><span class="dot" aria-hidden="true"></span>Taking commissions</p>
+</header>
+
+<main>
+
+<section class="hero wrap">
+  <h1>I build Minecraft plugins, server setups and Discord bots.</h1>
+  <div class="hero-text">
+    <p class="lead">Auction houses, economies, practice PvP, quests, lobbies. Everything works from menus, everything is configurable in plain YAML, and nothing can be duped.</p>
+    <div class="actions">
+      <button class="mc-btn" data-copy="f4.30">Copy my Discord: F4.30</button>
+      <a class="text-link" href="#commissions">See prices</a>
+    </div>
+  </div>
+  <figure class="hero-shot">
+    <img class="shot" src="img/dialog.png" width="1000" height="500" alt="A native Minecraft window titled Commands, with 18 buttons like Spawn, Shop, Auction House and Quests">
+    <figcaption>A command menu that opens with the G key. No chest, no commands to remember.</figcaption>
+  </figure>
+</section>
+
+<section class="proof wrap" aria-label="Background">
+  <ul>
+    <li>My plugins ran a three-server network in production: survival, hub and practice, behind a Velocity proxy.</li>
+    <li>The practice PvP plugin alone is about 12,000 lines of code.</li>
+    <li>Built for Paper and Folia 26.2, the newest version of the game.</li>
+  </ul>
+</section>
+
+<section id="work" class="wrap">
+  <h2>Work</h2>
+
+  <article class="panel case">
+    <div class="case-media">
+      <img class="shot" src="img/ah.png" width="759" height="396" alt="Auction house menu with a tooltip showing price, seller and time left on a Netherite helmet" loading="lazy">
+    </div>
+    <div class="case-text">
+      <h3>Auction house</h3>
+      <p>A complete /ah: 45 listings per page, categories with item counts, sorting, search by item, enchantment or seller, a preview of shulker contents, and a My sales page to collect earnings and unsold items.</p>
+      <ul class="points">
+        <li>Two players buying the same item in the same tick: only one gets it. The sale is settled by the database, not by the menu.</li>
+        <li>Sellers get paid even when they're offline, with a message when they come back.</li>
+        <li>Search opens a real text window, so nobody has to type in chat.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="panel case flip">
+    <div class="case-media">
+      <img class="shot" src="img/orders.png" width="729" height="396" alt="Orders menu with a tooltip: diamonds at $85 each, 64 of 640 delivered" loading="lazy">
+    </div>
+    <div class="case-text">
+      <h3>Orders</h3>
+      <p>The auction house in reverse. A player posts what they want, how many, and the price per unit. Anyone holding it clicks to deliver and gets paid on the spot.</p>
+      <ul class="points">
+        <li>The money is set aside when the order is created, so every delivery is paid.</li>
+        <li>Delivered items wait in My orders, even if the buyer is offline. What isn't delivered in time is refunded.</li>
+        <li>Miners get a reason to sell to players instead of dumping everything in the server shop.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="panel case wide">
+    <div class="case-text">
+      <h3>Practice PvP</h3>
+      <p>A full practice server in one plugin: duels in 8 arenas that rebuild themselves, ranked queues, a crystal FFA with automatic cleanup, parties with up to 4 teams, a kit layout editor, leaderboards, and a tag shop paid in tokens earned by playing.</p>
+      <ul class="points">
+        <li>ELO per mode. Beating a stronger player pays more, a fast win adds up to 25%, and dodging during the countdown counts as a loss.</li>
+        <li>Six ranks from Bronze to Undisputed, after 5 placement matches in each mode.</li>
+        <li>Arenas are kept in memory and rebuilt in small slices, so a reset never freezes the server.</li>
+      </ul>
+    </div>
+    <div class="gallery">
+      <figure>
+        <img class="shot" src="img/rankup.png" width="960" height="400" alt="Rank up title: Diamond, Crystal mode, 1,512 ELO, plus 31" loading="lazy">
+        <figcaption>End of a ranked match.</figcaption>
+      </figure>
+      <figure>
+        <img class="shot" src="img/top10.png" width="792" height="204" alt="Top 10 leaderboard with player heads" loading="lazy">
+        <figcaption>Top 10 per mode, with player heads.</figcaption>
+      </figure>
+      <figure>
+        <img class="shot" src="img/kit-editor.png" width="349" height="290" alt="Kit layout editor for the UHC kit" loading="lazy">
+        <figcaption>Kit layout editor (real screenshot).</figcaption>
+      </figure>
+    </div>
+  </article>
+
+  <article class="panel case flip">
+    <div class="case-media">
+      <img class="shot" src="img/pay.png" width="840" height="460" alt="A native Minecraft window to pay a player, with a search field and matching players shown with their heads" loading="lazy">
+    </div>
+    <div class="case-text">
+      <h3>Menus without chests</h3>
+      <p>Since Minecraft 1.21.6, servers can open real windows with buttons and text fields. I use them for command menus, shops, quests and payments. The command menu at the top of this page opens with the G key, which most players don't even know about.</p>
+      <ul class="points">
+        <li>The pay window lets you search any player, online or offline, with part of their name.</li>
+        <li>My quests menu falls back to a chest for Bedrock players and older clients, automatically.</li>
+      </ul>
+    </div>
+  </article>
+
+  <h2 class="sub">Also built</h2>
+  <ul class="also">
+    <li><span class="slot"><img src="img/i/compass_00.png" alt=""></span><div><h4>Network hub and proxy</h4><p>Lobby with a server selector, a waiting room during restarts that sends players back by itself, and subdomains per game mode.</p></div></li>
+    <li><span class="slot"><img src="img/i/book.png" alt=""></span><div><h4>Daily and weekly quests</h4><p>Random quests for each player, streaks, a monthly pass and paid rerolls.</p></div></li>
+    <li><span class="slot"><img src="img/i/armor_stand.png" alt=""></span><div><h4>Top buyers podium</h4><p>Reads Tebex payments and shows the month's top 3 supporters at spawn as mannequins wearing their skins.</p></div></li>
+    <li><span class="slot"><img src="img/i/name_tag.png" alt=""></span><div><h4>Discord ticket bot</h4><p>One dropdown for 9 ticket types, questions in a form, transcripts, and live stats channels.</p></div></li>
+    <li><span class="slot"><img src="img/i/writable_book.png" alt=""></span><div><h4>Discord server builder</h4><p>A script that creates a whole community server: 38 channels, roles, rules and onboarding.</p></div></li>
+    <li><span class="slot"><img src="img/i/emerald.png" alt=""></span><div><h4>Store website</h4><p>A custom store built on Tebex Headless with its own checkout, instead of a Tebex theme.</p></div></li>
+    <li><span class="slot"><img src="img/i/music_disc_cat.png" alt=""></span><div><h4>Earshot, a Fabric mod</h4><p>Shows what other players are listening to, right under their name. Runs on a small Cloudflare relay.</p></div></li>
+    <li><span class="slot"><img src="img/i/spyglass.png" alt=""></span><div><h4>Tuff Sky, a resource pack</h4><p>Night sky shaders with auroras, a milky way and shooting stars. Works in vanilla, no mod needed.</p></div></li>
+    <li><span class="slot"><img src="img/i/ender_eye.png" alt=""></span><div><h4>Alien Skins, a Fabric mod</h4><p>A smooth 3D alien with 29 bones and a moving mouth, swapped onto any player with one key.</p></div></li>
+    <li><span class="slot"><img src="img/i/oak_sign.png" alt=""></span><div><h4>Tuff Fonts, a Fabric mod</h4><p>The small caps pixel font in these screenshots, drawn by hand letter by letter.</p></div></li>
+  </ul>
+</section>
+
+<section id="commissions" class="wrap">
+  <h2>Commissions</h2>
+  <div class="panel prices">
+    <table>
+      <thead><tr><th scope="col">What you need</th><th scope="col">Starting at</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Config or menus</strong> for a plugin you already have, or a translation</td><td class="price">€10</td></tr>
+        <tr><td><strong>Discord bot</strong> for tickets, roles, welcome messages or stats</td><td class="price">€15</td></tr>
+        <tr><td><strong>Server setup</strong> with plugins, ranks, permissions and menus</td><td class="price">€20</td></tr>
+        <tr><td><strong>Custom plugin</strong> made for your server</td><td class="price">€25</td></tr>
+      </tbody>
+    </table>
+    <p class="note">You get a fixed price before anything starts. Payment by PayPal.</p>
+  </div>
+
+  <h3 class="steps-title">How it works</h3>
+  <ol class="steps">
+    <li><strong>Tell me what you need</strong> on Discord. Screenshots and examples from other servers help.</li>
+    <li><strong>Get a fixed price and a date.</strong> You pay half to start.</li>
+    <li><strong>Test it on your server.</strong> I fix anything that isn't right.</li>
+    <li><strong>Pay the rest and keep everything</strong>: the files, the configs and a short guide. Fixes stay free for 7 days.</li>
+  </ol>
+</section>
+
+<section id="contact" class="contact wrap">
+  <h2>Got a server idea?</h2>
+  <p>Send me a message on Discord with what you have in mind, and I'll come back with questions or a price.</p>
+  <button class="mc-btn" data-copy="f4.30">Copy my Discord: F4.30</button>
+</section>
+
+</main>
+
+<footer class="wrap foot">
+  <p>F430z. Screenshots and renders use Minecraft's own textures. Not affiliated with Mojang or Microsoft.</p>
+</footer>
+
+<p class="toast" role="status" aria-live="polite"></p>
+
+<script>
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var t = b.getAttribute('data-copy');
+      var toast = document.querySelector('.toast');
+      function done(ok) {
+        toast.textContent = ok ? 'Copied "' + t + '". Add me on Discord.' : 'My Discord is ' + t;
+        toast.classList.add('on');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(function () { toast.classList.remove('on'); }, 2600);
+      }
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { done(true); }, function () { done(false); });
+      else done(false);
+    });
+  });
+</script>
+</body>
+</html>
