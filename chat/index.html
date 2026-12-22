@@ -76,7 +76,7 @@
 // Valeurs par défaut. Tout se change aussi depuis la page (bouton en haut à droite).
 const DEFAULTS = { twitch: 'luunox_off', youtube: 'UC4w7ofWVE9_AyoHuLCiKFEw', key: '', live: '', size: 22 };
 // Live à ouvrir en premier. S'il est terminé, la page cherche le live en cours sur la chaîne.
-const LIVE_LINK = 'https://www.youtube.com/watch?v=cL55Bbe7zpw';
+const LIVE_LINK = 'https://www.youtube.com/watch?v=OMSH5M1atKc';
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -278,7 +278,7 @@ function showYt(it) {
 const whenVisible = () => document.hidden ? new Promise(r => document.addEventListener('visibilitychange', r, { once: true })) : null;
 
 async function youtube() {
-  if (!cfg.key.trim() || !(cfg.youtube.trim() || cfg.live.trim())) return status('yt', '', 'YouTube : à configurer');
+  if (!cfg.key.trim() || !(cfg.youtube.trim() || cfg.live.trim())) return status('yt', 'err', cfg.key.trim() ? 'YouTube : chaîne à remplir, touche ici' : 'YouTube : clé API manquante, touche ici');
   status('yt', 'wait', 'YouTube : connexion…');
   for (;;) {
     try {
