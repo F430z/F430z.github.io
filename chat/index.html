@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f1012">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Chat</title>
+<style>
+  :root { --bg:#0f1012; --panel:#1b1d21; --line:#31343a; --text:#f1f1ee; --dim:#9b9fa8; --tw:#a970ff; --yt:#ff4e45; --size:22px; }
+  * { box-sizing:border-box; }
+  html,body { height:100%; margin:0; }
+  body { background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  button,input { font:inherit; color:inherit; }
+  :focus-visible { outline:2px solid #fff; outline-offset:2px; }
+
+  #feed { height:100%; overflow-y:auto; overscroll-behavior:contain; font-size:var(--size); line-height:1.38;
+          padding:56px max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left)); }
+  #list { min-height:100%; display:flex; flex-direction:column; justify-content:flex-end; }
+  .m { padding:.28em 0; overflow-wrap:anywhere; }
+  .p { display:inline-block; font-size:.58em; font-weight:700; line-height:1; padding:.36em .5em; border-radius:4px; margin-right:.6em; vertical-align:.18em; color:#0f1012; }
+  .tw .p { background:var(--tw); } .yt .p { background:var(--yt); }
+  .r { font-size:.62em; color:var(--dim); margin-right:.5em; vertical-align:.1em; }
+  .n { font-weight:700; margin-right:.45em; }
+  .m img { height:1.5em; vertical-align:middle; }
+  .event { background:var(--panel); border-radius:8px; padding:.5em .7em; margin:.25em 0; }
+  .event .sys { color:#ffd479; font-weight:600; }
+  .me .t { font-style:italic; }
+
+  #empty { position:fixed; inset:0; display:grid; place-items:center; text-align:center; color:var(--dim); font-size:18px; padding:24px; pointer-events:none; }
+  #status { position:fixed; top:max(8px,env(safe-area-inset-top)); right:max(8px,env(safe-area-inset-right)); min-height:40px; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px 14px; align-items:center;
+            max-width:calc(100% - 16px); background:rgba(27,29,33,.92); border:0; border-radius:20px; padding:8px 14px; font-size:14px; color:var(--dim); cursor:pointer; text-align:left; }
+  #status span::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; background:#5b5f68; }
+  #status .ok::before { background:#46c46d; } #status .wait::before { background:#e0a83a; } #status .err::before { background:#ff4e45; }
+  #down { position:fixed; left:50%; bottom:max(18px,env(safe-area-inset-bottom)); transform:translateX(-50%); border:0; border-radius:24px; background:#f1f1ee; color:#0f1012; font-weight:600; font-size:16px; padding:12px 20px; cursor:pointer; }
+  [hidden] { display:none !important; }
+
+  dialog { width:min(480px,calc(100% - 24px)); max-height:calc(100% - 24px); overflow:auto; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:14px; padding:22px; }
+  dialog::backdrop { background:rgba(0,0,0,.65); }
+  dialog h1 { font-size:20px; margin:0 0 16px; }
+  label { display:block; font-size:15px; font-weight:600; margin-bottom:14px; }
+  label small { display:block; font-weight:400; color:var(--dim); font-size:13px; margin-top:4px; }
+  label input { display:block; width:100%; margin-top:6px; }
+  input[type=text],input[type=password] { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:11px 12px; font-size:16px; font-weight:400; }
+  input[type=range] { accent-color:var(--text); height:32px; }
+  .row { display:flex; gap:10px; justify-content:flex-end; margin-top:6px; }
+  .row button { border:0; border-radius:8px; padding:12px 18px; font-size:16px; font-weight:600; background:#31343a; cursor:pointer; }
+  .row .go { background:#f1f1ee; color:#0f1012; }
+  #saveErr { color:#ff8a83; font-size:14px; }
+</style>
+</head>
+<body>
+
+<main id="feed"><div id="list" aria-live="polite"></div></main>
+<div id="empty">En attente de messages…</div>
+<button id="status" type="button" aria-label="Réglages"><span id="sTw">Twitch</span><span id="sYt">YouTube</span></button>
+<button id="down" type="button" hidden>Nouveaux messages ↓</button>
+
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <h1>Réglages</h1>
+    <label>Chaîne Twitch<input type="text" id="fTw" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+    <label>Chaîne YouTube<input type="text" id="fYt" placeholder="@tachaine" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+    <label>Clé API YouTube<input type="password" id="fKey" autocomplete="off"><small>Reste enregistrée sur cet appareil.</small></label>
+    <label>Lien du live YouTube (facultatif)<input type="text" id="fLive" autocapitalize="none" autocomplete="off" spellcheck="false"><small>Seulement si le live est non répertorié. Sinon il est trouvé tout seul.</small></label>
+    <label>Taille du texte<input type="range" id="fSize" min="14" max="48" step="1"></label>
+    <p id="saveErr" hidden>Impossible d'enregistrer : le navigateur bloque le stockage (navigation privée ?).</p>
+    <div class="row"><button type="button" id="cancel">Fermer</button><button class="go" id="save">Enregistrer</button></div>
+  </form>
+</dialog>
+
+<script>
+// Valeurs par défaut. Tout se change aussi depuis la page (bouton en haut à droite).
+const DEFAULTS = { twitch: 'luunox_off', youtube: 'UC4w7ofWVE9_AyoHuLCiKFEw', key: '', live: '', size: 22 };
+
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let cfg = { ...DEFAULTS };
+try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem('chat-cfg') || '{}') }; } catch {}
+
+/* ---------- Affichage ---------- */
+const feed = $('feed'), list = $('list');
+let stick = true;
+const toBottom = () => { feed.scrollTop = feed.scrollHeight; };
+const setSize = px => { document.documentElement.style.setProperty('--size', px + 'px'); if (stick) toBottom(); };
+feed.addEventListener('scroll', () => {
+  stick = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+  if (stick) $('down').hidden = true;
+});
+$('down').onclick = () => { stick = true; $('down').hidden = true; toBottom(); };
+addEventListener('resize', () => { if (stick) toBottom(); });
+
+function status(which, state, text) {
+  const el = which === 'tw' ? $('sTw') : $('sYt');
+  el.className = state; el.textContent = text;
+}
+
+// Éclaircit les pseudos trop sombres pour qu'ils restent lisibles sur fond noir.
+function nameColor(hex, name) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) {
+    let h = 0; for (const c of name) h = (h * 31 + c.codePointAt(0)) % 360;
+    return `hsl(${h} 75% 70%)`;
+  }
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+  const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  let h = 0;
+  if (d) h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return `hsl(${Math.round(h * 60)} ${Math.round(s * 100)}% ${Math.round(Math.max(l, .68) * 100)}%)`;
+}
+
+function span(cls, text) { const e = document.createElement('span'); e.className = cls; e.textContent = text; return e; }
+
+// parts : tableau de textes et de { emote, alt }
+function add({ src, id, uid, name, color, role, parts = [], sys, me }) {
+  $('empty').hidden = true;
+  const m = document.createElement('div');
+  m.className = 'm ' + src + (sys ? ' event' : '') + (me ? ' me' : '');
+  m.dataset.id = src + ':' + (id || ''); m.dataset.uid = src + ':' + (uid || '');
+  m.append(span('p', src === 'tw' ? 'Twitch' : 'YouTube'));
+  if (sys) m.append(span('sys', sys + ' '));
+  if (parts.length) {
+    if (role) m.append(span('r', role));
+    const n = span('n', name); n.style.color = nameColor(color, name); m.append(n);
+    const t = span('t', '');
+    for (const p of parts) {
+      if (typeof p === 'string') { t.append(p); continue; }
+      const i = new Image(); i.src = p.emote; i.alt = p.alt; i.onload = () => { if (stick) toBottom(); }; t.append(i);
+    }
+    m.append(t);
+  }
+  list.append(m);
+  if (stick) { while (list.childElementCount > 250) list.firstChild.remove(); toBottom(); }
+  else { while (list.childElementCount > 1000) list.firstChild.remove(); $('down').hidden = false; }
+}
+function removeWhere(attr, value) {
+  for (const m of [...list.children]) if (m.dataset[attr] === value) m.remove();
+}
+
+/* ---------- Twitch : lecture anonyme, sans compte ni clé ---------- */
+function parseIrc(line) {
+  const tags = {};
+  if (line[0] === '@') {
+    const i = line.indexOf(' ');
+    for (const kv of line.slice(1, i).split(';')) {
+      const j = kv.indexOf('=');
+      tags[kv.slice(0, j)] = kv.slice(j + 1).replace(/\\([s:nr\\])/g, (_, c) => ({ s: ' ', ':': ';', n: ' ', r: '', '\\': '\\' }[c]));
+    }
+    line = line.slice(i + 1);
+  }
+  let nick = '';
+  if (line[0] === ':') { const i = line.indexOf(' '); nick = line.slice(1, i).split('!')[0]; line = line.slice(i + 1); }
+  const k = line.indexOf(' :');
+  return { tags, nick, cmd: (k < 0 ? line : line.slice(0, k)).split(' ')[0], text: k < 0 ? '' : line.slice(k + 2) };
+}
+function twitchParts(text, emotes) {
+  const chars = Array.from(text), cuts = [];
+  for (const e of (emotes || '').split('/').filter(Boolean)) {
+    const [id, ranges] = e.split(':');
+    for (const r of ranges.split(',')) { const [a, b] = r.split('-').map(Number); cuts.push([a, b, id]); }
+  }
+  cuts.sort((x, y) => x[0] - y[0]);
+  const out = []; let pos = 0;
+  for (const [a, b, id] of cuts) {
+    if (a > pos) out.push(chars.slice(pos, a).join(''));
+    out.push({ emote: `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(id)}/default/dark/3.0`, alt: chars.slice(a, b + 1).join('') });
+    pos = b + 1;
+  }
+  if (pos < chars.length) out.push(chars.slice(pos).join(''));
+  return out;
+}
+function twitchRole(badges = '') {
+  return /broadcaster/.test(badges) ? 'streamer' : /moderator/.test(badges) ? 'modo' : /vip/.test(badges) ? 'VIP' : /subscriber|founder/.test(badges) ? 'sub' : '';
+}
+let twRetry = 0;
+function twitch() {
+  const chan = cfg.twitch.trim().toLowerCase().replace(/^.*twitch\.tv\//, '').replace(/[^a-z0-9_]/g, '');
+  if (!chan) return status('tw', '', 'Twitch désactivé');
+  status('tw', 'wait', 'Twitch : connexion…');
+  const ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+  let last = Date.now();
+  // Si la connexion est morte sans prévenir (wifi coupé, tablette en veille), on relance.
+  const beat = setInterval(() => {
+    if (Date.now() - last > 90000) return ws.close();
+    if (ws.readyState === 1) ws.send('PING :chat');
+  }, 30000);
+  ws.onopen = () => {
+    ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
+    ws.send('NICK justinfan' + (10000 + Math.floor(Math.random() * 80000)));
+    ws.send('JOIN #' + chan);
+  };
+  ws.onmessage = ev => {
+    last = Date.now();
+    for (const line of ev.data.split('\r\n')) {
+      if (!line) continue;
+      const { tags, nick, cmd, text } = parseIrc(line);
+      if (cmd === 'PING') ws.send('PONG :' + text);
+      else if (cmd === 'RECONNECT') ws.close();
+      else if (cmd === 'ROOMSTATE') { twRetry = 0; status('tw', 'ok', 'Twitch'); }
+      else if (cmd === 'PRIVMSG' || cmd === 'USERNOTICE') {
+        const me = /^\x01ACTION ([\s\S]*)\x01$/.exec(text);
+        const body = me ? me[1] : text;
+        add({ src: 'tw', id: tags.id, uid: tags['user-id'], name: tags['display-name'] || nick || tags.login || '?', color: tags.color,
+              role: twitchRole(tags.badges), me: !!me, parts: body ? twitchParts(body, tags.emotes) : [],
+              sys: cmd === 'USERNOTICE' ? (tags['system-msg'] || 'Annonce') : tags.bits ? tags.bits + ' bits' : '' });
+      }
+      else if (cmd === 'CLEARMSG') removeWhere('id', 'tw:' + tags['target-msg-id']);
+      else if (cmd === 'CLEARCHAT') {
+        if (tags['target-user-id']) removeWhere('uid', 'tw:' + tags['target-user-id']);
+        else for (const m of [...list.querySelectorAll('.tw')]) m.remove();
+      }
+    }
+  };
+  ws.onclose = () => {
+    clearInterval(beat);
+    status('tw', 'wait', 'Twitch : reconnexion…');
+    setTimeout(twitch, Math.min(30000, 1000 * 2 ** twRetry++));
+  };
+}
+
+/* ---------- YouTube : API officielle ---------- */
+async function yt(path, params) {
+  const r = await fetch(`https://www.googleapis.com/youtube/v3/${path}?` + new URLSearchParams({ ...params, key: cfg.key.trim() }));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error?.message || 'HTTP ' + r.status), { api: true, code: r.status, reason: j.error?.errors?.[0]?.reason || '' });
+  return j;
+}
+let ytChan = null, lastSearch = 0;
+async function liveChatOf(ids, any) {
+  if (!ids.length) return null;
+  const v = await yt('videos', { part: 'snippet,liveStreamingDetails', id: ids.join(',') });
+  return (v.items || []).find(x => x.liveStreamingDetails?.activeLiveChatId && (any || x.snippet.liveBroadcastContent === 'live'))?.liveStreamingDetails.activeLiveChatId || null;
+}
+async function findLiveChat() {
+  if (cfg.live.trim()) {
+    const id = /(?:v=|youtu\.be\/|\/live\/|\/video\/|^)([\w-]{11})(?![\w-])/.exec(cfg.live.trim())?.[1];
+    if (!id) throw Object.assign(new Error(), { user: 'lien du live invalide' });
+    return liveChatOf([id], true);
+  }
+  if (!ytChan) {
+    const c = cfg.youtube.trim(), id = /UC[\w-]{22}/.exec(c)?.[0];
+    const handle = '@' + decodeURIComponent(c).replace(/^.*youtube\.com\//, '').replace(/^@/, '').split(/[/?]/)[0];
+    const j = await yt('channels', { part: 'id,contentDetails', ...(id ? { id } : { forHandle: handle }) });
+    if (!j.items?.length) throw Object.assign(new Error(), { user: 'chaîne introuvable' });
+    ytChan = { id: j.items[0].id, uploads: j.items[0].contentDetails?.relatedPlaylists?.uploads };
+  }
+  let ids = [];
+  try {
+    const p = await yt('playlistItems', { part: 'contentDetails', playlistId: ytChan.uploads, maxResults: 15 });
+    ids = (p.items || []).map(i => i.contentDetails.videoId);
+  } catch (e) { if (e.code !== 404) throw e; }
+  const chat = await liveChatOf(ids);
+  if (chat) return chat;
+  // Secours : la recherche est limitée à 100 appels par jour, donc une fois toutes les 15 min max.
+  if (Date.now() - lastSearch < 15 * 60000) return null;
+  lastSearch = Date.now();
+  const s = await yt('search', { part: 'id', channelId: ytChan.id, eventType: 'live', type: 'video' });
+  return liveChatOf((s.items || []).map(i => i.id.videoId));
+}
+function showYt(it) {
+  const s = it.snippet, a = it.authorDetails || {};
+  if (s.type === 'messageDeletedEvent') return removeWhere('id', 'yt:' + s.messageDeletedDetails?.deletedMessageId);
+  if (s.type === 'userBannedEvent') return removeWhere('uid', 'yt:' + s.userBannedDetails?.bannedUserDetails?.channelId);
+  const name = a.displayName || '?';
+  const base = { src: 'yt', id: it.id, uid: a.channelId, name, role: a.isChatOwner ? 'streamer' : a.isChatModerator ? 'modo' : a.isChatSponsor ? 'membre' : '' };
+  if (s.type === 'textMessageEvent') return add({ ...base, parts: [s.textMessageDetails?.messageText || s.displayMessage || ''] });
+  if (s.type === 'superChatEvent') return add({ ...base, sys: 'Super Chat ' + s.superChatDetails.amountDisplayString, parts: [s.superChatDetails.userComment || ' '] });
+  if (s.type === 'superStickerEvent') return add({ ...base, sys: 'Super Sticker ' + s.superStickerDetails.amountDisplayString, parts: [' '] });
+  if (s.hasDisplayContent && s.displayMessage) add({ ...base, sys: s.displayMessage });
+}
+const whenVisible = () => document.hidden ? new Promise(r => document.addEventListener('visibilitychange', r, { once: true })) : null;
+
+async function youtube() {
+  if (!cfg.key.trim() || !(cfg.youtube.trim() || cfg.live.trim())) return status('yt', '', 'YouTube : à configurer');
+  status('yt', 'wait', 'YouTube : connexion…');
+  for (;;) {
+    try {
+      await whenVisible();
+      const liveChatId = await findLiveChat();
+      if (!liveChatId) { status('yt', 'wait', 'YouTube : pas de live'); await sleep(60000); continue; }
+      status('yt', 'ok', 'YouTube');
+      let pageToken, lastMsg = Date.now(), fails = 0, ended = false;
+      while (!ended) {
+        await whenVisible();
+        let j;
+        try {
+          j = await yt('liveChat/messages', { liveChatId, part: 'id,snippet,authorDetails', maxResults: 200, ...(pageToken && { pageToken }) });
+          if (fails) { fails = 0; status('yt', 'ok', 'YouTube'); }
+        } catch (e) {
+          // Petite coupure réseau : on reprend au même endroit, sans rien perdre ni doubler.
+          if ((e.api && e.code < 500) || ++fails > 20) throw e;
+          status('yt', 'wait', 'YouTube : reconnexion…'); await sleep(5000); continue;
+        }
+        const items = pageToken ? j.items || [] : (j.items || []).slice(-40);
+        items.forEach(showYt);
+        if (items.length) lastMsg = Date.now();
+        pageToken = j.nextPageToken || pageToken;
+        ended = !!j.offlineAt || items.some(i => i.snippet.type === 'chatEndedEvent');
+        // Toutes les 5 s quand ça parle, 10 s quand c'est calme : ça économise le quota gratuit.
+        if (!ended) await sleep(Math.max(j.pollingIntervalMillis || 0, Date.now() - lastMsg > 60000 ? 10000 : 5000));
+      }
+      status('yt', 'wait', 'YouTube : live terminé'); await sleep(60000);
+    } catch (e) {
+      if (e.user) { status('yt', 'err', 'YouTube : ' + e.user); return; }
+      if (/quota|dailyLimit/i.test(e.reason)) { status('yt', 'err', 'YouTube : quota du jour atteint'); await sleep(15 * 60000); }
+      else if (/^liveChat|rateLimit/i.test(e.reason)) { status('yt', 'wait', 'YouTube : chat indisponible'); await sleep(30000); }
+      else if (e.api && e.code < 500) { console.error(e); status('yt', 'err', 'YouTube : clé API refusée'); await sleep(5 * 60000); }
+      else { status('yt', 'wait', 'YouTube : reconnexion…'); await sleep(10000); }
+    }
+  }
+}
+
+/* ---------- Réglages ---------- */
+$('status').onclick = () => {
+  $('fTw').value = cfg.twitch; $('fYt').value = cfg.youtube; $('fKey').value = cfg.key; $('fLive').value = cfg.live; $('fSize').value = cfg.size;
+  $('saveErr').hidden = true; $('dlg').showModal();
+};
+$('fSize').oninput = e => setSize(e.target.value);
+$('cancel').onclick = () => $('dlg').close();
+$('dlg').addEventListener('close', () => setSize(cfg.size));
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const next = { twitch: $('fTw').value.trim(), youtube: $('fYt').value.trim(), key: $('fKey').value.trim(), live: $('fLive').value.trim(), size: +$('fSize').value };
+  const onlySize = ['twitch', 'youtube', 'key', 'live'].every(k => next[k] === cfg[k]);
+  try { localStorage.setItem('chat-cfg', JSON.stringify(next)); } catch { $('saveErr').hidden = false; return; }
+  cfg = next;
+  if (onlySize) $('dlg').close(); else location.reload();
+};
+
+/* ---------- Garde l'écran de la tablette allumé ---------- */
+async function stayAwake() { try { if (!document.hidden) await navigator.wakeLock?.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', stayAwake);
+document.addEventListener('click', stayAwake, { once: true });
+stayAwake();
+
+setSize(cfg.size);
+twitch();
+youtube();
+</script>
+</body>
+</html>
