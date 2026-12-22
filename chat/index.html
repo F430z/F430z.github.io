@@ -75,6 +75,8 @@
 <script>
 // Valeurs par défaut. Tout se change aussi depuis la page (bouton en haut à droite).
 const DEFAULTS = { twitch: 'luunox_off', youtube: 'UC4w7ofWVE9_AyoHuLCiKFEw', key: '', live: '', size: 22 };
+// Live à ouvrir en premier. S'il est terminé, la page cherche le live en cours sur la chaîne.
+const LIVE_LINK = 'https://www.youtube.com/watch?v=cL55Bbe7zpw';
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -235,10 +237,12 @@ async function liveChatOf(ids, any) {
   return (v.items || []).find(x => x.liveStreamingDetails?.activeLiveChatId && (any || x.snippet.liveBroadcastContent === 'live'))?.liveStreamingDetails.activeLiveChatId || null;
 }
 async function findLiveChat() {
-  if (cfg.live.trim()) {
-    const id = /(?:v=|youtu\.be\/|\/live\/|\/video\/|^)([\w-]{11})(?![\w-])/.exec(cfg.live.trim())?.[1];
+  const link = cfg.live.trim() || LIVE_LINK;
+  if (link) {
+    const id = /(?:v=|youtu\.be\/|\/live\/|\/video\/|^)([\w-]{11})(?![\w-])/.exec(link)?.[1];
     if (!id) throw Object.assign(new Error(), { user: 'lien du live invalide' });
-    return liveChatOf([id], true);
+    const chat = await liveChatOf([id], true);
+    if (chat || !cfg.youtube.trim()) return chat;
   }
   if (!ytChan) {
     const c = cfg.youtube.trim(), id = /UC[\w-]{22}/.exec(c)?.[0];
