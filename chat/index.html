@@ -64,7 +64,7 @@
     <h1>Réglages</h1>
     <label>Chaîne Twitch<input type="text" id="fTw" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
     <label>Chaîne YouTube<input type="text" id="fYt" placeholder="@tachaine" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
-    <label>Clé API YouTube<input type="password" id="fKey" autocomplete="off"><small>Reste enregistrée sur cet appareil.</small></label>
+    <label>Clé API YouTube<input type="password" id="fKey" autocomplete="new-password"><small>Reste enregistrée sur cet appareil.</small></label>
     <label>Lien du live YouTube (facultatif)<input type="text" id="fLive" autocapitalize="none" autocomplete="off" spellcheck="false"><small>Seulement si le live est non répertorié. Sinon il est trouvé tout seul.</small></label>
     <label>Taille du texte<input type="range" id="fSize" min="14" max="48" step="1"></label>
     <p id="saveErr" hidden>Impossible d'enregistrer : le navigateur bloque le stockage (navigation privée ?).</p>
@@ -224,10 +224,19 @@ function twitch() {
 }
 
 /* ---------- YouTube : API officielle ---------- */
+// Garde seulement la clé si un espace, un retour à la ligne ou du texte a été collé avec.
+const cleanKey = k => /AIza[\w-]{35}/.exec(k)?.[0] || k.replace(/\s+/g, '');
+const KEY_ERRORS = {
+  API_KEY_INVALID: 'clé mal copiée ou supprimée',
+  API_KEY_HTTP_REFERRER_BLOCKED: 'site non autorisé dans la clé',
+  API_KEY_SERVICE_BLOCKED: 'YouTube Data API non cochée dans la clé',
+  SERVICE_DISABLED: 'YouTube Data API pas activée',
+};
 async function yt(path, params) {
-  const r = await fetch(`https://www.googleapis.com/youtube/v3/${path}?` + new URLSearchParams({ ...params, key: cfg.key.trim() }));
+  const r = await fetch(`https://www.googleapis.com/youtube/v3/${path}?` + new URLSearchParams({ ...params, key: cleanKey(cfg.key) }));
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error?.message || 'HTTP ' + r.status), { api: true, code: r.status, reason: j.error?.errors?.[0]?.reason || '' });
+  if (!r.ok) throw Object.assign(new Error(j.error?.message || 'HTTP ' + r.status), { api: true, code: r.status, reason: j.error?.errors?.[0]?.reason || '',
+    detail: j.error?.details?.find(d => d.reason)?.reason || '' });
   return j;
 }
 let ytChan = null, lastSearch = 0;
@@ -311,7 +320,7 @@ async function youtube() {
       if (e.user) { status('yt', 'err', 'YouTube : ' + e.user); return; }
       if (/quota|dailyLimit/i.test(e.reason)) { status('yt', 'err', 'YouTube : quota du jour atteint'); await sleep(15 * 60000); }
       else if (/^liveChat|rateLimit/i.test(e.reason)) { status('yt', 'wait', 'YouTube : chat indisponible'); await sleep(30000); }
-      else if (e.api && e.code < 500) { console.error(e); status('yt', 'err', 'YouTube : clé API refusée'); await sleep(5 * 60000); }
+      else if (e.api && e.code < 500) { console.error(e); status('yt', 'err', 'YouTube : ' + (KEY_ERRORS[e.detail] || 'erreur ' + e.code + ' ' + (e.detail || e.reason))); await sleep(60000); }
       else { status('yt', 'wait', 'YouTube : reconnexion…'); await sleep(10000); }
     }
   }
@@ -327,7 +336,7 @@ $('cancel').onclick = () => $('dlg').close();
 $('dlg').addEventListener('close', () => setSize(cfg.size));
 $('form').onsubmit = e => {
   e.preventDefault();
-  const next = { twitch: $('fTw').value.trim(), youtube: $('fYt').value.trim(), key: $('fKey').value.trim(), live: $('fLive').value.trim(), size: +$('fSize').value };
+  const next = { twitch: $('fTw').value.trim(), youtube: $('fYt').value.trim(), key: cleanKey($('fKey').value), live: $('fLive').value.trim(), size: +$('fSize').value };
   const onlySize = ['twitch', 'youtube', 'key', 'live'].every(k => next[k] === cfg[k]);
   try { localStorage.setItem('chat-cfg', JSON.stringify(next)); } catch { $('saveErr').hidden = false; return; }
   cfg = next;
