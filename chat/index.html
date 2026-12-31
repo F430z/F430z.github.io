@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Chat</title>
 <style>
-  :root { --bg:#0f1012; --panel:#1b1d21; --line:#31343a; --text:#f1f1ee; --dim:#9b9fa8; --tw:#a970ff; --yt:#ff4e45; --size:22px; }
+  :root { --bg:#0f1012; --panel:#1b1d21; --line:#31343a; --text:#f1f1ee; --dim:#9b9fa8; --tw:#a970ff; --yt:#ff4e45; --tt:#25f4ee; --size:22px; }
   * { box-sizing:border-box; }
   html,body { height:100%; margin:0; }
   body { background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
@@ -22,7 +22,7 @@
   #list { min-height:100%; display:flex; flex-direction:column; justify-content:flex-end; }
   .m { padding:.28em 0; overflow-wrap:anywhere; }
   .p { display:inline-block; font-size:.58em; font-weight:700; line-height:1; padding:.36em .5em; border-radius:4px; margin-right:.6em; vertical-align:.18em; color:#0f1012; }
-  .tw .p { background:var(--tw); } .yt .p { background:var(--yt); }
+  .tw .p { background:var(--tw); } .yt .p { background:var(--yt); } .tt .p { background:var(--tt); }
   .r { font-size:.62em; color:var(--dim); margin-right:.5em; vertical-align:.1em; }
   .n { font-weight:700; margin-right:.45em; }
   .m img { height:1.5em; vertical-align:middle; }
@@ -56,7 +56,7 @@
 
 <main id="feed"><div id="list" aria-live="polite"></div></main>
 <div id="empty">En attente de messages…</div>
-<button id="status" type="button" aria-label="Réglages"><span id="sTw">Twitch</span><span id="sYt">YouTube</span></button>
+<button id="status" type="button" aria-label="Réglages"><span id="sTw">Twitch</span><span id="sYt">YouTube</span><span id="sTt">TikTok</span></button>
 <button id="down" type="button" hidden>Nouveaux messages ↓</button>
 
 <dialog id="dlg">
@@ -66,6 +66,8 @@
     <label>Chaîne YouTube<input type="text" id="fYt" placeholder="@tachaine" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
     <label>Clé API YouTube<input type="password" id="fKey" autocomplete="new-password"><small>Reste enregistrée sur cet appareil.</small></label>
     <label>Lien du live YouTube (facultatif)<input type="text" id="fLive" autocapitalize="none" autocomplete="off" spellcheck="false"><small>Seulement si le live est non répertorié. Sinon il est trouvé tout seul.</small></label>
+    <label>Compte TikTok<input type="text" id="fTt" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+    <label>Clé API Euler Stream (pour TikTok)<input type="password" id="fTtKey" autocomplete="new-password"><small>Gratuite sur eulerstream.com. Reste enregistrée sur cet appareil.</small></label>
     <label>Taille du texte<input type="range" id="fSize" min="14" max="48" step="1"></label>
     <p id="saveErr" hidden>Impossible d'enregistrer : le navigateur bloque le stockage (navigation privée ?).</p>
     <div class="row"><button type="button" id="cancel">Fermer</button><button class="go" id="save">Enregistrer</button></div>
@@ -74,7 +76,7 @@
 
 <script>
 // Valeurs par défaut. Tout se change aussi depuis la page (bouton en haut à droite).
-const DEFAULTS = { twitch: 'luunox_off', youtube: 'UC4w7ofWVE9_AyoHuLCiKFEw', key: '', live: '', size: 22 };
+const DEFAULTS = { twitch: 'luunox_off', youtube: 'UC4w7ofWVE9_AyoHuLCiKFEw', key: '', live: '', tiktok: 'luunox_off', ttKey: '', size: 22 };
 // Live à ouvrir en premier. S'il est terminé, la page cherche le live en cours sur la chaîne.
 const LIVE_LINK = 'https://www.youtube.com/watch?v=OMSH5M1atKc';
 
@@ -96,7 +98,7 @@ $('down').onclick = () => { stick = true; $('down').hidden = true; toBottom(); }
 addEventListener('resize', () => { if (stick) toBottom(); });
 
 function status(which, state, text) {
-  const el = which === 'tw' ? $('sTw') : $('sYt');
+  const el = $({ tw: 'sTw', yt: 'sYt', tt: 'sTt' }[which]);
   el.className = state; el.textContent = text;
 }
 
@@ -122,7 +124,7 @@ function add({ src, id, uid, name, color, role, parts = [], sys, me }) {
   const m = document.createElement('div');
   m.className = 'm ' + src + (sys ? ' event' : '') + (me ? ' me' : '');
   m.dataset.id = src + ':' + (id || ''); m.dataset.uid = src + ':' + (uid || '');
-  m.append(span('p', src === 'tw' ? 'Twitch' : 'YouTube'));
+  m.append(span('p', { tw: 'Twitch', yt: 'YouTube', tt: 'TikTok' }[src]));
   if (sys) m.append(span('sys', sys + ' '));
   if (parts.length) {
     if (role) m.append(span('r', role));
@@ -326,9 +328,58 @@ async function youtube() {
   }
 }
 
+/* ---------- TikTok : pas d'API officielle, on passe par le service Euler Stream ---------- */
+let ttRetry = 0;
+const ttSeen = new Set(); // évite les doublons si TikTok renvoie des messages après une reconnexion
+function showTt({ type, data = {} }) {
+  if (type !== 'WebcastChatMessage' && type !== 'WebcastGiftMessage') return;
+  const u = data.user || {}, id = data.common?.msgId;
+  if (id) {
+    if (ttSeen.has(id)) return;
+    ttSeen.add(id);
+    if (ttSeen.size > 2000) ttSeen.delete(ttSeen.values().next().value);
+  }
+  const base = { src: 'tt', id, uid: u.userId || u.uniqueId, name: u.nickname || u.uniqueId || '?' };
+  if (type === 'WebcastChatMessage') { if (data.comment) add({ ...base, parts: [data.comment] }); return; }
+  const g = data.giftDetails || {};
+  // Un cadeau en série arrive plusieurs fois : on n'affiche que le total final.
+  if (g.giftType === 1 && !data.repeatEnd) return;
+  add({ ...base, sys: 'Cadeau', parts: [(g.giftName || 'cadeau') + ' x' + (data.repeatCount || 1)] });
+}
+async function tiktok() {
+  const user = cfg.tiktok.trim().replace(/^.*tiktok\.com\//, '').replace(/^@/, '').split(/[/?]/)[0];
+  if (!user) return status('tt', '', 'TikTok désactivé');
+  const key = cfg.ttKey.trim();
+  if (!key) return status('tt', 'err', 'TikTok : clé manquante, touche ici');
+  await whenVisible();
+  status('tt', 'wait', 'TikTok : connexion…');
+  const ws = new WebSocket('wss://ws.eulerstream.com?' + new URLSearchParams({ uniqueId: user, apiKey: key, schemaVersion: 'v2' }));
+  let last = Date.now();
+  const beat = setInterval(() => { if (Date.now() - last > 120000) ws.close(); }, 30000);
+  ws.onmessage = ev => {
+    last = Date.now();
+    let j;
+    try { j = JSON.parse(ev.data); } catch { return; }
+    ttRetry = 0; status('tt', 'ok', 'TikTok');
+    (j.messages || []).forEach(showTt);
+  };
+  ws.onclose = ev => {
+    clearInterval(beat);
+    let wait = Math.min(60000, 2000 * 2 ** ttRetry++);
+    // Codes du service : 4404 pas en live, 4005 live terminé, 4429 trop de connexions.
+    if (ev.code === 4404) { status('tt', 'wait', 'TikTok : pas de live'); wait = 60000; }
+    else if (ev.code === 4005) { status('tt', 'wait', 'TikTok : live terminé'); wait = 60000; }
+    else if (ev.code === 4429) { status('tt', 'wait', 'TikTok : ouvert sur trop d’appareils'); wait = 60000; }
+    else if (ev.code >= 4400 && ev.code < 4500) { status('tt', 'err', 'TikTok : refusé, vérifie la clé (' + ev.code + ')'); wait = 5 * 60000; }
+    else status('tt', 'wait', 'TikTok : reconnexion…');
+    setTimeout(tiktok, wait);
+  };
+}
+
 /* ---------- Réglages ---------- */
 $('status').onclick = () => {
   $('fTw').value = cfg.twitch; $('fYt').value = cfg.youtube; $('fKey').value = cfg.key; $('fLive').value = cfg.live; $('fSize').value = cfg.size;
+  $('fTt').value = cfg.tiktok; $('fTtKey').value = cfg.ttKey;
   $('saveErr').hidden = true; $('dlg').showModal();
 };
 $('fSize').oninput = e => setSize(e.target.value);
@@ -336,8 +387,8 @@ $('cancel').onclick = () => $('dlg').close();
 $('dlg').addEventListener('close', () => setSize(cfg.size));
 $('form').onsubmit = e => {
   e.preventDefault();
-  const next = { twitch: $('fTw').value.trim(), youtube: $('fYt').value.trim(), key: cleanKey($('fKey').value), live: $('fLive').value.trim(), size: +$('fSize').value };
-  const onlySize = ['twitch', 'youtube', 'key', 'live'].every(k => next[k] === cfg[k]);
+  const next = { twitch: $('fTw').value.trim(), youtube: $('fYt').value.trim(), key: cleanKey($('fKey').value), live: $('fLive').value.trim(), tiktok: $('fTt').value.trim(), ttKey: $('fTtKey').value.trim(), size: +$('fSize').value };
+  const onlySize = ['twitch', 'youtube', 'key', 'live', 'tiktok', 'ttKey'].every(k => next[k] === cfg[k]);
   try { localStorage.setItem('chat-cfg', JSON.stringify(next)); } catch { $('saveErr').hidden = false; return; }
   cfg = next;
   if (onlySize) $('dlg').close(); else location.reload();
@@ -352,6 +403,7 @@ stayAwake();
 setSize(cfg.size);
 twitch();
 youtube();
+tiktok();
 </script>
 </body>
 </html>
