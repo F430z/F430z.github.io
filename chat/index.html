@@ -31,10 +31,17 @@
   .me .t { font-style:italic; }
 
   #empty { position:fixed; inset:0; display:grid; place-items:center; text-align:center; color:var(--dim); font-size:18px; padding:24px; pointer-events:none; }
-  #status { position:fixed; top:max(8px,env(safe-area-inset-top)); right:max(8px,env(safe-area-inset-right)); min-height:40px; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px 14px; align-items:center;
-            max-width:calc(100% - 16px); background:rgba(27,29,33,.92); border:0; border-radius:20px; padding:8px 14px; font-size:14px; color:var(--dim); cursor:pointer; text-align:left; }
+  #corner { position:fixed; top:max(8px,env(safe-area-inset-top)); right:max(8px,env(safe-area-inset-right)); max-width:calc(100% - 16px); display:flex; flex-direction:column; align-items:flex-end; gap:8px; pointer-events:none; }
+  #status { pointer-events:auto; min-height:40px; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px 14px; align-items:center;
+            background:rgba(27,29,33,.92); border:0; border-radius:20px; padding:8px 14px; font-size:14px; color:var(--dim); cursor:pointer; text-align:left; }
   #status span::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; background:#5b5f68; }
   #status .ok::before { background:#46c46d; } #status .wait::before { background:#e0a83a; } #status .err::before { background:#ff4e45; }
+  #viewers { background:rgba(27,29,33,.92); border-radius:14px; padding:8px 14px; text-align:right; font-variant-numeric:tabular-nums; }
+  #vTotal { font-size:28px; font-weight:700; line-height:1.15; }
+  #vTotal small { font-size:13px; font-weight:400; color:var(--dim); margin-left:6px; }
+  #viewers div+div { font-size:14px; color:var(--dim); }
+  #viewers b { margin-left:5px; color:var(--text); }
+  #viewers span+span { margin-left:12px; }
   #down { position:fixed; left:50%; bottom:max(18px,env(safe-area-inset-bottom)); transform:translateX(-50%); border:0; border-radius:24px; background:#f1f1ee; color:#0f1012; font-weight:600; font-size:16px; padding:12px 20px; cursor:pointer; }
   [hidden] { display:none !important; }
 
@@ -56,7 +63,10 @@
 
 <main id="feed"><div id="list" aria-live="polite"></div></main>
 <div id="empty">En attente de messages…</div>
+<div id="corner">
 <button id="status" type="button" aria-label="Réglages"><span id="sTw">Twitch</span><span id="sYt">YouTube</span><span id="sTt">TikTok</span></button>
+<div id="viewers"><div id="vTotal">–</div><div><span style="color:var(--tw)">Twitch<b id="vTw">–</b></span><span style="color:var(--yt)">YouTube<b id="vYt">–</b></span><span style="color:var(--tt)">TikTok<b id="vTt">–</b></span></div></div>
+</div>
 <button id="down" type="button" hidden>Nouveaux messages ↓</button>
 
 <dialog id="dlg">
@@ -101,6 +111,19 @@ function status(which, state, text) {
   const el = $({ tw: 'sTw', yt: 'sYt', tt: 'sTt' }[which]);
   el.className = state; el.textContent = text;
 }
+
+/* ---------- Compteur de spectateurs ---------- */
+const viewers = { tw: null, yt: null, tt: null };
+function setViewers(which, n) {
+  viewers[which] = Number.isFinite(n) ? n : null;
+  $({ tw: 'vTw', yt: 'vYt', tt: 'vTt' }[which]).textContent = viewers[which] ?? '–';
+  const known = Object.values(viewers).filter(v => v !== null);
+  const total = known.reduce((a, b) => a + b, 0);
+  const label = document.createElement('small'); label.textContent = total > 1 ? 'spectateurs' : 'spectateur';
+  $('vTotal').replaceChildren(known.length ? String(total) : '–', label);
+}
+// Le bloc en haut à droite ne doit pas cacher les messages.
+new ResizeObserver(() => { feed.style.paddingTop = $('corner').offsetHeight + 16 + 'px'; if (stick) toBottom(); }).observe($('corner'));
 
 // Éclaircit les pseudos trop sombres pour qu'ils restent lisibles sur fond noir.
 function nameColor(hex, name) {
@@ -225,6 +248,21 @@ function twitch() {
   };
 }
 
+// Le chat anonyme ne donne pas le nombre de spectateurs : on le demande à DecAPI (gratuit, sans clé).
+async function twitchViewers() {
+  const chan = cfg.twitch.trim().toLowerCase().replace(/^.*twitch\.tv\//, '').replace(/[^a-z0-9_]/g, '');
+  if (!chan) return;
+  for (;;) {
+    await whenVisible();
+    try {
+      const r = await fetch('https://decapi.me/twitch/viewercount/' + chan);
+      const t = (await r.text()).trim();
+      setViewers('tw', r.ok && /^\d+$/.test(t) ? +t : null);
+    } catch { setViewers('tw', null); }
+    await sleep(60000);
+  }
+}
+
 /* ---------- YouTube : API officielle ---------- */
 // Garde seulement la clé si un espace, un retour à la ligne ou du texte a été collé avec.
 const cleanKey = k => /AIza[\w-]{35}/.exec(k)?.[0] || k.replace(/\s+/g, '');
@@ -241,11 +279,18 @@ async function yt(path, params) {
     detail: j.error?.details?.find(d => d.reason)?.reason || '' });
   return j;
 }
-let ytChan = null, lastSearch = 0;
+let ytChan = null, lastSearch = 0, ytVideo = null;
+async function youtubeViewers() {
+  const j = await yt('videos', { part: 'liveStreamingDetails', id: ytVideo }).catch(() => null);
+  const n = j?.items?.[0]?.liveStreamingDetails?.concurrentViewers;
+  setViewers('yt', n === undefined ? NaN : +n);
+}
 async function liveChatOf(ids, any) {
   if (!ids.length) return null;
   const v = await yt('videos', { part: 'snippet,liveStreamingDetails', id: ids.join(',') });
-  return (v.items || []).find(x => x.liveStreamingDetails?.activeLiveChatId && (any || x.snippet.liveBroadcastContent === 'live'))?.liveStreamingDetails.activeLiveChatId || null;
+  const found = (v.items || []).find(x => x.liveStreamingDetails?.activeLiveChatId && (any || x.snippet.liveBroadcastContent === 'live'));
+  if (found) ytVideo = found.id;
+  return found?.liveStreamingDetails.activeLiveChatId || null;
 }
 async function findLiveChat() {
   const link = cfg.live.trim() || LIVE_LINK;
@@ -297,9 +342,11 @@ async function youtube() {
       const liveChatId = await findLiveChat();
       if (!liveChatId) { status('yt', 'wait', 'YouTube : pas de live'); await sleep(60000); continue; }
       status('yt', 'ok', 'YouTube');
-      let pageToken, lastMsg = Date.now(), fails = 0, ended = false;
+      let pageToken, lastMsg = Date.now(), fails = 0, ended = false, lastCount = 0;
       while (!ended) {
         await whenVisible();
+        // Une fois par minute pour économiser le quota.
+        if (Date.now() - lastCount >= 60000) { lastCount = Date.now(); await youtubeViewers(); }
         let j;
         try {
           j = await yt('liveChat/messages', { liveChatId, part: 'id,snippet,authorDetails', maxResults: 200, ...(pageToken && { pageToken }) });
@@ -317,8 +364,9 @@ async function youtube() {
         // Toutes les 5 s quand ça parle, 10 s quand c'est calme : ça économise le quota gratuit.
         if (!ended) await sleep(Math.max(j.pollingIntervalMillis || 0, Date.now() - lastMsg > 60000 ? 10000 : 5000));
       }
-      status('yt', 'wait', 'YouTube : live terminé'); await sleep(60000);
+      setViewers('yt', NaN); status('yt', 'wait', 'YouTube : live terminé'); await sleep(60000);
     } catch (e) {
+      setViewers('yt', NaN);
       if (e.user) { status('yt', 'err', 'YouTube : ' + e.user); return; }
       if (/quota|dailyLimit/i.test(e.reason)) { status('yt', 'err', 'YouTube : quota du jour atteint'); await sleep(15 * 60000); }
       else if (/^liveChat|rateLimit/i.test(e.reason)) { status('yt', 'wait', 'YouTube : chat indisponible'); await sleep(30000); }
@@ -332,6 +380,7 @@ async function youtube() {
 let ttRetry = 0;
 const ttSeen = new Set(); // évite les doublons si TikTok renvoie des messages après une reconnexion
 function showTt({ type, data = {} }) {
+  if (type === 'WebcastRoomUserSeqMessage') return setViewers('tt', Number(data.viewerCount ?? NaN));
   if (type !== 'WebcastChatMessage' && type !== 'WebcastGiftMessage') return;
   const u = data.user || {}, id = data.common?.msgId;
   if (id) {
@@ -365,6 +414,7 @@ async function tiktok() {
   };
   ws.onclose = ev => {
     clearInterval(beat);
+    setViewers('tt', NaN);
     let wait = Math.min(60000, 2000 * 2 ** ttRetry++);
     // Codes du service : 4404 pas en live, 4005 live terminé, 4429 trop de connexions.
     if (ev.code === 4404) { status('tt', 'wait', 'TikTok : pas de live'); wait = 60000; }
@@ -404,6 +454,7 @@ setSize(cfg.size);
 twitch();
 youtube();
 tiktok();
+twitchViewers();
 </script>
 </body>
 </html>
